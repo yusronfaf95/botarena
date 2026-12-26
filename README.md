@@ -47,3 +47,7 @@ A bot is a JavaScript object with `bid(state)` returning an integer bid or
 in `src/bots.js`; keep it deterministic so replays match.
 
 Screenshot poses: `game/index.html?shot=arena|replay|league|compare`.
+
+[![make.fun](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b.svg)](https://make.fun/bounty/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b)
+![rank](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b/yusronfaf95/botarena/rank.svg)
+![reward](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b/yusronfaf95/botarena/reward.svg)
