@@ -1,0 +1,31 @@
+name: screenshots
+on: [workflow_dispatch, push]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render real screenshots in Chrome
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick > /dev/null
+          CHROME=$(command -v google-chrome || command -v chromium-browser || command -v chromium)
+          mkdir -p screenshots
+          shot() {
+            "$CHROME" --headless --disable-gpu --no-sandbox --hide-scrollbars --window-size=1280,720 --virtual-time-budget=4000 --screenshot="screenshots/$1.png" "file://$PWD/game/index.html?shot=$2"
+            convert "screenshots/$1.png" -resize 1280x720 -quality 88 "screenshots/$1.jpg"
+            for q in 75 62 50; do [ "$(stat -c%s "screenshots/$1.jpg")" -le 262144 ] && break; convert "screenshots/$1.png" -resize 1280x720 -quality "$q" "screenshots/$1.jpg"; done
+            rm "screenshots/$1.png"
+          }
+          shot 01-arena arena
+          shot 02-replay replay
+          shot 03-leaderboard league
+          shot 04-compare compare
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add screenshots/
+          git diff --cached --quiet || git commit -m "Add BotArena screenshots"
+          git push
