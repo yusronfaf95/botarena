@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — Sealed-Bid Delivery Duels</title>
+<meta name="description" content="Autonomous bots bid sealed on delivery orders. Watch a duel, replay it order by order, run a league, compare bot versions.">
+<meta name="theme-color" content="#0a0e16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='14' width='48' height='40' rx='12' fill='%23151c2a' stroke='%23ffb454' stroke-width='4'/%3E%3Ccircle cx='24' cy='33' r='5' fill='%23ffb454'/%3E%3Ccircle cx='40' cy='33' r='5' fill='%234dd8c3'/%3E%3Cpath d='M32 14V6' stroke='%23ffb454' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">◆</span> BotArena</div>
+  <nav class="tabs" role="tablist">
+    <button class="tab is-active" id="tab-arena" data-screen="arena" role="tab" aria-selected="true" aria-controls="screen-arena">Arena</button>
+    <button class="tab" id="tab-replay" data-screen="replay" role="tab" aria-selected="false" aria-controls="screen-replay">Replay</button>
+    <button class="tab" id="tab-league" data-screen="league" role="tab" aria-selected="false" aria-controls="screen-league">Leaderboard</button>
+    <button class="tab" id="tab-compare" data-screen="compare" role="tab" aria-selected="false" aria-controls="screen-compare">Compare</button>
+    <button class="tab" id="tab-dev" data-screen="dev" role="tab" aria-selected="false" aria-controls="screen-dev">Developer</button>
+  </nav>
+  <button id="muteBtn" class="icon-btn" aria-pressed="false" title="Sound on/off" aria-label="Sound on/off">♪</button>
+</header>
+
+<main>
+  <!-- ARENA -->
+  <section id="screen-arena" role="tabpanel" aria-labelledby="tab-arena" class="screen is-active">
+    <ul class="rule-strip" aria-label="How a duel works">
+      <li>📦 <span><b>30 orders</b> × 2 legs, seats swapped</span></li>
+      <li>🔒 <span>Bids are <b>sealed</b></span></li>
+      <li>⬇️ <span><b>Lowest</b> valid bid wins</span></li>
+      <li>💰 <span>Profit = bid − cost</span></li>
+      <li>🏆 <span>Higher total wins</span></li>
+    </ul>
+    <div class="controls card">
+      <label>Bot A <select id="botA"></select></label>
+      <span class="vs">vs</span>
+      <label>Bot B <select id="botB"></select></label>
+      <label>Seed <input id="seedInput" type="number" value="20261228"></label>
+      <button id="randomSeed" class="btn ghost" title="Random seed">⚄</button>
+      <button id="newDuel" class="btn primary">New duel</button>
+      <button id="shareDuel" class="btn ghost" title="Copy a link to this exact duel">🔗 Share</button>
+      <span class="hash-chip" title="Duel log hash">seed <b id="arenaSeed">–</b> · hash <b id="arenaHash">–</b></span>
+    </div>
+
+    <div class="duel-grid">
+      <div class="bot-panel card" id="panelA"></div>
+      <div class="order-stage card">
+        <div class="stage-head">
+          <span id="legLabel">Leg 1 of 2</span>
+          <span class="mini-score" id="miniScore"></span>
+          <span class="streak" id="streakLabel"></span>
+          <span id="orderLabel">Order 1 / 30</span>
+        </div>
+        <div class="progress-track" aria-hidden="true"><div id="duelProgress" style="width:0%"></div></div>
+        <div class="order-card" id="orderCard"></div>
+        <div class="scale" id="arenaScale"></div>
+        <div class="bid-row">
+          <div class="bid-chip" id="bidA"></div>
+          <div class="bid-chip" id="bidB"></div>
+        </div>
+        <p class="verdict" id="verdict" aria-live="polite"></p>
+        <div class="transport">
+          <button id="stepBack" class="btn" title="Step back (←)">⏮</button>
+          <button id="playPause" class="btn primary big" title="Play / pause (Space)">▶ Play</button>
+          <button id="stepFwd" class="btn" title="Step forward (→)">⏭</button>
+          <label class="speed">Speed
+            <select id="speedSel"><option value="1400">0.5×</option><option value="800" selected>1×</option><option value="380">2×</option><option value="160">4×</option></select>
+          </label>
+        </div>
+        <input id="scrub" type="range" min="0" max="60" value="0" aria-label="Duel progress">
+        <div class="order-strip" id="orderStrip"></div>
+      </div>
+      <div class="bot-panel card" id="panelB"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head"><span>Score race</span><span id="finalBanner" class="final-banner" aria-live="polite"></span></div>
+      <canvas id="scoreChart" role="img" aria-label="Score race chart" width="1160" height="150"></canvas>
+      <div class="summary-row" id="duelSummary" hidden></div>
+    </div>
+  </section>
+
+  <!-- REPLAY -->
+  <section id="screen-replay" role="tabpanel" aria-labelledby="tab-replay" class="screen">
+    <div class="controls card">
+      <label>Bot A <select id="replayBotA"></select></label>
+      <span class="vs">vs</span>
+      <label>Bot B <select id="replayBotB"></select></label>
+      <label>Seed <input id="replaySeed" type="number" value="20261228"></label>
+      <button id="loadReplay" class="btn primary">Open replay</button>
+      <span class="hash-chip">seed <b id="replaySeedOut">–</b> · hash <b id="replayHash">–</b></span>
+    </div>
+    <div class="card">
+      <div class="stage-head"><span id="replayLeg">Leg 1 of 2</span><span id="replayOrder">Order 1 / 30</span><span id="replayScore"></span></div>
+      <div class="order-card wide" id="replayCard"></div>
+      <div class="scale" id="replayScale"></div>
+      <p class="verdict" id="replayWhy"></p>
+      <div class="transport">
+        <button id="replayBack" class="btn">⏮ Prev</button>
+        <button id="replayPlay" class="btn primary">▶ Play replay</button>
+        <input id="replayScrub" type="range" min="0" max="59" value="0" aria-label="Replay order">
+        <button id="replayFwd" class="btn">Next ⏭</button>
+      </div>
+      <div class="order-strip" id="replayStrip"></div>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="screen-league" role="tabpanel" aria-labelledby="tab-league" class="screen">
+    <div class="controls card">
+      <label>League seed <input id="leagueSeed" type="number" value="777"></label>
+      <button id="runLeague" class="btn primary">Run round-robin</button>
+      <span class="muted" id="leagueMeta"></span>
+      <label>League duel <select id="leagueDuel"></select></label>
+      <button id="leagueReplay" class="btn">▶ Replay this duel</button>
+    </div>
+    <div class="card"><div class="podium" id="podium"></div></div>
+    <div class="card">
+      <div class="table-scroll"><table class="league-table" id="leagueTable"></table></div>
+    </div>
+    <div class="card chart-card">
+      <div class="chart-head"><span>League points</span></div>
+      <canvas id="leagueChart" role="img" aria-label="League points chart" width="1160" height="220"></canvas>
+    </div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="screen-compare" role="tabpanel" aria-labelledby="tab-compare" class="screen">
+    <div class="controls card">
+      <label>Version X <select id="versionX"></select></label>
+      <span class="vs">vs</span>
+      <label>Version Y <select id="versionY"></select></label>
+      <label>Seed <input id="compareSeed" type="number" value="2026"></label>
+      <button id="runCompare" class="btn primary">Compare</button>
+      <span class="hash-chip" id="compareDiff"></span>
+      <fieldset class="opp-picker">
+        <legend>Opponents (same seeds for X and Y)</legend>
+        <div id="compareOpponents"></div>
+      </fieldset>
+    </div>
+    <div class="card"><div class="table-scroll"><table class="league-table" id="compareTable"></table></div></div>
+    <div class="card">
+      <div class="chart-head"><span>Orders where the result changed</span><span class="muted" id="changedMeta"></span></div>
+      <div class="changed-list" id="changedList"></div>
+    </div>
+  </section>
+
+  <!-- DEVELOPER -->
+  <section id="screen-dev" role="tabpanel" aria-labelledby="tab-dev" class="screen">
+    <div class="dev-grid">
+      <div class="card">
+        <h2>Bot interface</h2>
+        <p class="muted">A bot is a JavaScript function. It sees the order, its own capacity and score, orders left (including this order), seat, seed and leg; score is this leg only — never the rival's sealed bid. Return an integer bid, or <code>null</code> to pass.</p>
+        <pre class="code">const myBot = {
+  id: 'my-bot', name: 'My Bot',
+  bid(state) {
+    const { size, ceiling, cost } = state.order;
+    if (state.capacityLeft &lt; size) return null;
+    // valid: cost &lt; bid &lt;= ceiling
+    return cost + Math.ceil((ceiling - cost) * 0.4);
+  }
+};</pre>
+        <p class="muted">Add it to <code>BUILT_IN_BOTS</code> in <code>src/bots.js</code> and it joins the arena, replay and league. Bids must be deterministic for replays to match.</p>
+        <h2>Tune your own bot</h2>
+        <label class="slider">Aggression <input id="customAggro" type="range" min="0" max="100" value="40"><b id="customAggroOut">40</b></label>
+        <label class="slider">Capacity reserve <input id="customReserve" type="range" min="0" max="100" value="20"><b id="customReserveOut">20</b></label>
+        <label class="slider">Minimum margin <input id="customMargin" type="range" min="1" max="12" value="4"><b id="customMarginOut">4</b></label>
+        <p class="muted">Higher aggression bids lower and wins more orders, but burns capacity for thin margin — past ~35 it usually backfires. Reserve keeps capacity for later orders.</p>
+        <button id="addCustom" class="btn primary">Add “Custom” to the arena</button>
+        <span class="muted" id="customNote"></span>
+      </div>
+      <div class="card">
+        <h2>Duel log JSON</h2>
+        <p class="muted">Export the current duel, or import a log to inspect it in Replay.</p>
+        <div class="row">
+          <button id="exportLog" class="btn primary">Export current duel</button>
+          <button id="downloadLog" class="btn">Download .json</button>
+        </div>
+        <textarea id="logText" rows="12" spellcheck="false" placeholder="Duel log JSON appears here…"></textarea>
+        <div class="row">
+          <button id="importLog" class="btn">Import &amp; verify hash</button>
+          <span class="muted" id="importNote"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">30 orders · played twice, seats swapped · lowest valid bid wins · cost 3/unit · capacity 24</footer>
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>
